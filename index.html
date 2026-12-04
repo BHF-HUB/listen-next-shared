@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Listen Next</title>
+<meta name="theme-color" content="#1f3a34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Listen Next">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f6f2ea; --card: #fffdf8; --ink: #1d1b18; --muted: #6d665b; --line: #e6dfd2;
+    --brand: #1f3a34; --brand-ink: #f6f2ea;
+    --now: #1d7a4e; --now-bg: #e1f2e8; --hold: #9a5b00; --hold-bg: #fbeed6;
+    --none: #7a7368; --none-bg: #eee9df; --err: #a3302a; --err-bg: #f8e1df;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141513; --card: #1d1f1c; --ink: #ece8df; --muted: #a39d92; --line: #2e312c;
+      --brand: #1b2f2a; --brand-ink: #ece8df;
+      --now: #6fd3a0; --now-bg: #1c3a2b; --hold: #f0b45c; --hold-bg: #3a2c15;
+      --none: #a39d92; --none-bg: #2a2c28; --err: #f19a92; --err-bg: #3d1f1c;
+    }
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip;
+    font: 16px/1.45 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; }
+  a { color: inherit; }
+  header { background: var(--brand); color: var(--brand-ink);
+    padding: calc(env(safe-area-inset-top) + 16px) 16px 14px; position: sticky; top: 0; z-index: 5; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 760px; margin: 0 auto; }
+  h1 { margin: 0; font: 600 24px/1.1 ui-serif, Georgia, "Iowan Old Style", serif; letter-spacing: -.01em; }
+  .tools { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+  .tools .when { opacity: .75; margin-right: 4px; white-space: nowrap; }
+  .iconbtn { background: rgba(255,255,255,.12); border: 0; color: inherit; border-radius: 10px;
+    min-width: 40px; height: 40px; padding: 0 10px; cursor: pointer; font-size: 15px; }
+  .iconbtn:focus-visible, .chip:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid #e9b44c; outline-offset: 2px; }
+  .search { display: flex; gap: 8px; margin: 12px auto 0; max-width: 760px; }
+  .search input, .search select { font-size: 16px; border-radius: 10px; border: 0;
+    padding: 9px 12px; background: rgba(255,255,255,.12); color: inherit; }
+  .search input { flex: 1; }
+  .search input::placeholder { color: inherit; opacity: .6; }
+  .search select option { color: #000; }
+  .progress { max-width: 760px; margin: 10px auto 0; font-size: 13px; }
+  .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; width: 0; background: #e9b44c; transition: width .3s; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 4px; scrollbar-width: none;
+    background: var(--bg); position: sticky; top: var(--hdr, 118px); z-index: 4; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .chip b { font-weight: 600; margin-left: 4px; color: var(--muted); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .chip[aria-pressed="true"] b { color: inherit; opacity: .7; }
+  main { padding: 10px 14px calc(env(safe-area-inset-bottom) + 40px); max-width: 760px; margin: 0 auto; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 10px 0 14px; }
+  .panel h2 { font: 600 22px/1.2 ui-serif, Georgia, serif; margin: 0 0 6px; }
+  .panel p { margin: 6px 0 12px; color: var(--muted); }
+  .panel ol { margin: 8px 0 16px; padding-left: 22px; }
+  .panel li { margin: 6px 0; }
+  .field { display: grid; gap: 6px; margin: 14px 0; }
+  .field label { font-weight: 600; font-size: 14px; }
+  .field small { color: var(--muted); font-size: 13px; }
+  .field input[type=text] { font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+    border-radius: 12px; border: 0; padding: 10px 18px; background: var(--brand); color: var(--brand-ink);
+    font-weight: 600; cursor: pointer; text-decoration: none; }
+  .btn.secondary { background: var(--none-bg); color: var(--ink); }
+  .btn.danger { background: var(--err-bg); color: var(--err); }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .file { position: relative; overflow: hidden; }
+  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .note { font-size: 13px; color: var(--muted); }
+  .msg { border-radius: var(--radius); padding: 10px 14px; font-size: 14px; margin: 6px 0 12px; }
+  .msg.warn { background: var(--hold-bg); color: var(--hold); }
+  .msg.err { background: var(--err-bg); color: var(--err); }
+  .book { display: grid; grid-template-columns: 64px 1fr; gap: 14px; background: var(--card);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .book > a { text-decoration: none; }
+  .cover { width: 64px; height: 96px; border-radius: 6px; object-fit: cover; background: var(--none-bg);
+    box-shadow: 0 1px 3px rgba(0,0,0,.15); display: grid; place-items: center; font-size: 24px; color: var(--muted); }
+  .title { font: 600 17px/1.25 ui-serif, Georgia, serif; margin: 0; }
+  .title a { text-decoration: none; }
+  .author { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+  .stars { color: var(--hold); }
+  .new { display: inline-block; font: 700 10px/1 ui-sans-serif, sans-serif; letter-spacing: .06em;
+    background: var(--now); color: var(--card); padding: 4px 6px; border-radius: 4px; vertical-align: 3px; margin-left: 6px; }
+  .rows { display: grid; gap: 6px; }
+  .row { display: grid; grid-template-columns: 56px 1fr; align-items: start; gap: 6px; font-size: 13.5px; }
+  .src { padding-top: 5px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 10px;
+    text-decoration: none; font-weight: 500; }
+  .pill.now { background: var(--now-bg); color: var(--now); }
+  .pill.hold { background: var(--hold-bg); color: var(--hold); }
+  .pill.none { background: var(--none-bg); color: var(--none); }
+  .pill .lib { opacity: .75; font-weight: 400; }
+  .pending { color: var(--muted); font-style: italic; padding-top: 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 50px 20px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 16px 30px; max-width: 760px; margin: 0 auto; }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="top">
+    <h1>Listen Next</h1>
+    <div class="tools" id="tools" hidden>
+      <span class="when" id="when"></span>
+      <button class="iconbtn" id="refresh" type="button" aria-label="Check availability now" title="Check availability now">↻</button>
+      <button class="iconbtn" id="openSettings" type="button" aria-label="Settings" title="Settings">⚙</button>
+    </div>
+  </div>
+  <div class="search" id="searchbar" hidden>
+    <input id="q" type="search" placeholder="Search your queue" autocomplete="off" aria-label="Search your queue">
+    <select id="sort" aria-label="Sort">
+      <option value="best">Best bet</option>
+      <option value="wait">Shortest wait</option>
+      <option value="rating">Highest rated</option>
+      <option value="added">Recently added</option>
+      <option value="title">Title</option>
+    </select>
+  </div>
+  <div class="progress" id="progress" hidden><span id="progressText"></span><div class="bar"><i id="barFill"></i></div></div>
+</header>
+<nav class="chips" id="chips" aria-label="Filter" hidden></nav>
+<main id="main"></main>
+<footer>Your list stays on this device. Only book titles and authors are sent to look up availability.<br>
+Availability comes from Libby, Hoopla and Audible's public catalogs and may be a few minutes behind.</footer>
+
+<script>
+{
+const DEFAULTS = { libraries: [{ key: "minuteman", name: "Minuteman Library Network" }], catalog: "westwood.minlib.net" };
+const BATCH = 10, PARALLEL = 2, STALE_MS = 3 * 3600e3;
+const RANK = { now: 0, hold: 1, none: 2, pending: 3 };
+const FILTERS = [["all", "All"], ["now", "Borrow now"], ["hold", "Waitlist"], ["none", "Not found"]];
+
+/* ── storage (this device only; falls back to memory) ── */
+const mem = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("ln2." + k); return v == null ? d : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem("ln2." + k, JSON.stringify(v)); } catch (e) {} },
+  clear() { for (const k of Object.keys(mem)) delete mem[k]; try { Object.keys(localStorage).filter((k) => k.startsWith("ln2.")).forEach((k) => localStorage.removeItem(k)); } catch (e) {} },
+};
+
+let settings = Object.assign({}, DEFAULTS, store.get("settings", {}));
+let books = store.get("books", []);
+let results = store.get("results", {});
+let newSince = store.get("newSince", {});
+let filter = store.get("filter", "all");
+let view = books.length ? "list" : "welcome";
+let checking = null, notice = null;
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const enc = encodeURIComponent;
+
+/* ── Goodreads CSV (parsed here, never uploaded) ── */
+function parseCSV(text) {
+  const rows = []; let row = [], field = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); rows.push(row); row = []; field = "";
+    } else field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+
+function booksFromExport(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 1) throw new Error("That file is empty.");
+  const head = rows[0].map((h) => h.trim().toLowerCase());
+  const col = (name) => head.indexOf(name);
+  const c = { id: col("book id"), title: col("title"), author: col("author"), shelf: col("exclusive shelf"),
+    avg: col("average rating"), added: col("date added"), isbn13: col("isbn13"), isbn: col("isbn") };
+  if (c.title < 0 || c.author < 0 || c.shelf < 0)
+    throw new Error("This doesn't look like a Goodreads export. It needs Title, Author and Exclusive Shelf columns.");
+  const clean = (v) => (v || "").replace(/^="?|"$/g, "").trim();
+  const out = [], seen = new Set();
+  rows.slice(1).forEach((r, i) => {
+    if ((r[c.shelf] || "").trim() !== "to-read") return;
+    const title = (r[c.title] || "").trim(), author = (r[c.author] || "").trim();
+    if (!title) return;
+    const key = (title + "|" + author).toLowerCase();
+    if (seen.has(key)) return; seen.add(key);
+    out.push({
+      id: (c.id >= 0 && r[c.id].trim()) || "row" + i,
+      title: title.replace(/\s*\([^()]*#\s*[\d.]+[^()]*\)\s*$/, ""),
+      author,
+      avg: c.avg >= 0 ? r[c.avg].trim() : "",
+      added: c.added >= 0 ? r[c.added].trim() : "",
+      isbn: clean(c.isbn13 >= 0 ? r[c.isbn13] : "") || clean(c.isbn >= 0 ? r[c.isbn] : ""),
+    });
+  });
+  if (!out.length) throw new Error("No books on your Want to Read shelf were found in that file.");
+  return out;
+}
+
+/* ── status helpers ── */
+function best(r) {
+  if (!r) return "pending";
+  const s = (r.libby || []).map((l) => l.status);
+  if (s.includes("available") || s.includes("always") || (r.hoopla || {}).status === "available") return "now";
+  if (s.includes("hold")) return "hold";
+  return "none";
+}
+function minWait(b) {
+  const r = results[b.id]; if (!r) return Infinity;
+  if (best(r) === "now") return 0;
+  let w = Infinity;
+  for (const l of r.libby || []) if (l.status === "hold") w = Math.min(w, l.wait_days ?? 9999);
+  return w;
+}
+function ratingNum(b) {
+  if (Number(b.avg)) return Number(b.avg);
+  const a = (results[b.id] || {}).audible || {}, r = Number(a.rating), n = Number(a.rating_count) || 0;
+  if (!r) return 0;
+  return (n * r + 500 * 4.5) / (n + 500);  // few ratings → pulled toward a typical 4.5
+}
+function ago(ts) {
+  if (!ts) return "";
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} hr ago` : `${Math.round(h / 24)} d ago`;
+}
+function lastChecked() {
+  let t = 0; for (const b of books) t = Math.max(t, (results[b.id] || {}).checked_at || 0);
+  return t;
+}
+
+/* ── rendering ── */
+function libName(key) { const l = settings.libraries.find((x) => x.key === key); return l ? l.name : key; }
+
+function libbyPill(l) {
+  const lib = settings.libraries.length > 1 ? ` <span class="lib">${esc(libName(l.library))}</span>` : "";
+  if (l.status === "available") return `<a class="pill now" href="${esc(l.url)}" target="_blank" rel="noopener">Borrow now${lib}</a>`;
+  if (l.status === "always") return `<a class="pill now" href="${esc(l.url)}" target="_blank" rel="noopener">Always available${lib}</a>`;
+  if (l.status === "hold") {
+    const w = l.wait_days != null ? `~${l.wait_days < 7 ? l.wait_days + " days" : Math.round(l.wait_days / 7) + " wks"}` : "Waitlist";
+    const q = l.holds != null ? ` · ${l.holds} waiting / ${l.owned ?? "?"} copies` : "";
+    return `<a class="pill hold" href="${esc(l.url)}" target="_blank" rel="noopener">${w}${q}${lib}</a>`;
+  }
+  if (l.status === "error") return `<span class="pill none">Couldn't check${lib}</span>`;
+  return `<a class="pill none" href="${esc(l.search_url)}" target="_blank" rel="noopener">Not in catalog${lib}</a>`;
+}
+function hooplaPill(h) {
+  if (!h) return "";
+  if (h.status === "available") return `<a class="pill now" href="${esc(h.url)}" target="_blank" rel="noopener">Borrow now</a>`;
+  if (h.status === "not_found") return `<a class="pill none" href="${esc(h.search_url)}" target="_blank" rel="noopener">Not found</a>`;
+  return `<a class="pill none" href="${esc(h.search_url)}" target="_blank" rel="noopener">Search Hoopla ↗</a>`;
+}
+function printPill(b) {
+  const host = (settings.catalog || "catalog.minlib.net").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const last = (b.author || "").trim().split(/\s+/).pop() || "";
+  const q = enc(`${b.title.split(":")[0].trim()} ${last}`.trim());
+  const label = /^([a-z0-9-]+)\.minlib\.net$/i.test(host) && !/^catalog\./i.test(host)
+    ? host.split(".")[0].replace(/^./, (c) => c.toUpperCase()) + " catalog" : "Library catalog";
+  return `<a class="pill none" href="https://${esc(host)}/Search/Results?lookfor=${q}&searchIndex=Keyword" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
+}
+function ratingHtml(b) {
+  if (Number(b.avg)) return ` · <span class="stars" title="Goodreads average rating">★ ${Number(b.avg).toFixed(2)}</span>`;
+  const a = (results[b.id] || {}).audible || {}, r = Number(a.rating);
+  if (!r) return "";
+  const n = Number(a.rating_count) || 0, count = n >= 1000 ? `${Math.round(n / 1000)}K` : n;
+  const narr = Number(a.narration_rating) ? ` · narration ${Number(a.narration_rating).toFixed(1)}` : "";
+  return ` · <span class="stars" title="Audible listener rating">★ ${r.toFixed(1)}</span> <span style="font-size:12px">(${count} on Audible${narr})</span>`;
+}
+function card(b) {
+  const r = results[b.id];
+  const gr = /^\d+$/.test(b.id) ? `https://www.goodreads.com/book/show/${b.id}` : `https://www.goodreads.com/search?q=${enc(b.title + " " + b.author)}`;
+  const cover = b.isbn
+    ? `<img class="cover" src="https://covers.openlibrary.org/b/isbn/${esc(b.isbn)}-M.jpg?default=false" alt="" loading="lazy" data-fallback="1">`
+    : `<div class="cover">📖</div>`;
+  let rows;
+  if (!r) rows = `<div class="pending">${checking ? "Checking…" : "Not checked yet. Tap ↻ to check."}</div>`;
+  else {
+    rows = `<div class="row"><span class="src">Libby</span><div class="pills">${(r.libby || []).map(libbyPill).join("") || '<span class="pill none">No library set</span>'}</div></div>`
+      + `<div class="row"><span class="src">Hoopla</span><div class="pills">${hooplaPill(r.hoopla)}</div></div>`
+      + `<div class="row"><span class="src">Print</span><div class="pills">${printPill(b)}</div></div>`;
+  }
+  const isNew = newSince[b.id] && Date.now() - newSince[b.id] < 7 * 864e5;
+  return `<article class="book">
+    <a href="${esc(gr)}" target="_blank" rel="noopener" aria-label="${esc(b.title)} on Goodreads">${cover}</a>
+    <div>
+      <h2 class="title"><a href="${esc(gr)}" target="_blank" rel="noopener">${esc(b.title)}</a>${isNew ? '<span class="new">NEW</span>' : ""}</h2>
+      <div class="author">${esc(b.author)}${r ? ratingHtml(b) : ""}</div>
+      <div class="rows">${rows}</div>
+    </div>
+  </article>`;
+}
+
+function welcomeHtml() {
+  return `<section class="panel">
+    <h2>See which of your Want to Read books you can borrow as audiobooks</h2>
+    <p>Upload your Goodreads export and Listen Next checks every book on your Want to Read shelf in Libby and Hoopla, with Audible listener ratings and a link to your library's catalog for print copies.</p>
+    <ol>
+      <li>On a computer, go to <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Goodreads → My Books → Import and export</a>. The Goodreads app doesn't have this option.</li>
+      <li>Click <b>Export Library</b>, wait a minute, then click the download link that appears.</li>
+      <li>Choose that file below. If you're on your phone, email or AirDrop the file to yourself first.</li>
+    </ol>
+    ${settingsFields()}
+    <div class="btnrow"><label class="btn file">Choose Goodreads export (.csv)<input type="file" accept=".csv,text/csv" data-upload></label></div>
+    <p class="note" style="margin-top:14px">Your file is read on this device. Only titles and authors are sent to check availability. Your ratings, reviews and private notes never leave your device.</p>
+  </section>`;
+}
+function settingsFields() {
+  return `<div class="field">
+      <label for="libs">Libby library</label>
+      <input type="text" id="libs" value="${esc(settings.libraries.map((l) => l.key).join(", "))}" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <small>The word after <b>/library/</b> when you open your library in Libby on the web, e.g. libbyapp.com/library/<b>minuteman</b>. Separate up to three with commas.</small>
+    </div>
+    <div class="field">
+      <label for="catalog">Library catalog for print books</label>
+      <input type="text" id="catalog" value="${esc(settings.catalog)}" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <small>The web address of your library's catalog, e.g. <b>westwood.minlib.net</b>, or <b>catalog.minlib.net</b> for all Minuteman libraries.</small>
+    </div>`;
+}
+function settingsHtml() {
+  return `<section class="panel">
+    <h2>Settings</h2>
+    ${settingsFields()}
+    <div class="btnrow">
+      <button class="btn" type="button" data-save>Save</button>
+      <button class="btn secondary" type="button" data-close>Cancel</button>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+    <p style="margin-top:0"><b>Update your list.</b> Export again from Goodreads after adding or removing books, then choose the new file.</p>
+    <div class="btnrow">
+      <label class="btn secondary file">Choose new export<input type="file" accept=".csv,text/csv" data-upload></label>
+      <button class="btn danger" type="button" data-wipe>Remove my list from this device</button>
+    </div>
+  </section>`;
+}
+
+function render() {
+  const hasBooks = books.length > 0;
+  $("#tools").hidden = !hasBooks || view === "welcome";
+  $("#searchbar").hidden = $("#chips").hidden = !hasBooks || view !== "list";
+  let html = notice ? `<div class="msg ${notice.kind}">${esc(notice.text)}</div>` : "";
+  if (view === "welcome") html += welcomeHtml();
+  else if (view === "settings") html += settingsHtml();
+  else {
+    const counts = { all: books.length, now: 0, hold: 0, none: 0 };
+    books.forEach((b) => { const k = best(results[b.id]); if (k in counts) counts[k]++; });
+    $("#chips").innerHTML = FILTERS.map(([k, label]) =>
+      `<button class="chip" type="button" data-f="${k}" aria-pressed="${k === filter}">${label}<b>${counts[k]}</b></button>`).join("");
+    const q = $("#q").value.trim().toLowerCase();
+    const s = $("#sort").value;
+    const list = books.filter((b) => (!q || `${b.title} ${b.author}`.toLowerCase().includes(q))
+      && (filter === "all" || best(results[b.id]) === filter));
+    const by = {
+      best: (a, b) => (RANK[best(results[a.id])] - RANK[best(results[b.id])]) || (minWait(a) - minWait(b)) || a.title.localeCompare(b.title),
+      wait: (a, b) => (minWait(a) - minWait(b)) || a.title.localeCompare(b.title),
+      rating: (a, b) => ratingNum(b) - ratingNum(a),
+      added: (a, b) => new Date(b.added || 0) - new Date(a.added || 0),
+      title: (a, b) => a.title.localeCompare(b.title),
+    }[s];
+    html += list.length ? list.sort(by).map(card).join("")
+      : `<div class="empty">Nothing here${q ? " matching your search" : ""}.</div>`;
+  }
+  $("#main").innerHTML = html;
+  const t = lastChecked();
+  $("#when").textContent = t ? `Checked ${ago(t * 1000)}` : "";
+  setHdr();
+}
+let renderQueued = false;
+function renderSoon() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
+
+function setHdr() { document.documentElement.style.setProperty("--hdr", $("#hdr").offsetHeight + "px"); }
+
+/* ── talking to the server ── */
+function showProgress(text, frac) {
+  $("#progress").hidden = text == null;
+  if (text != null) { $("#progressText").textContent = text; $("#barFill").style.width = `${Math.round((frac || 0) * 100)}%`; }
+  setHdr();
+}
+async function wake() {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 120e3) {
+    try {
+      const r = await fetch("/healthz", { cache: "no-store" });
+      if (r.ok) return true;
+    } catch (e) {}
+    showProgress("Waking up the server. This can take up to a minute after it's been idle…", 0);
+    await new Promise((res) => setTimeout(res, 4000));
+  }
+  return false;
+}
+async function postBatch(batch) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ libraries: settings.libraries.map((l) => l.key), books: batch.map((b) => ({ id: b.id, title: b.title, author: b.author })) }) });
+      if (r.status === 429) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error || "Too many lookups right now."), { stop: true }); }
+      if (!r.ok) throw new Error("Server error " + r.status);
+      return await r.json();
+    } catch (e) {
+      if (e.stop || attempt === 1) throw e;
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+  }
+}
+async function checkAll(onlyMissing) {
+  if (checking) return;
+  const todo = books.filter((b) => !onlyMissing || !results[b.id]);
+  if (!todo.length) return;
+  checking = true; notice = null;
+  if (!(await wake())) {
+    checking = null; showProgress(null);
+    notice = { kind: "err", text: "Couldn't reach the server. Check your connection and tap ↻ to try again." }; render(); return;
+  }
+  let done = 0;
+  showProgress(`Checking ${todo.length} books…`, 0);
+  const batches = [];
+  for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+  let failed = 0;
+  async function worker() {
+    while (batches.length) {
+      const batch = batches.shift();
+      try {
+        const j = await postBatch(batch);
+        for (const r of j.results) {
+          const before = results[r.id] ? best(results[r.id]) : null;
+          r.checked_at = j.checked_at;
+          results[r.id] = r;
+          if (before && before !== "now" && best(r) === "now") newSince[r.id] = Date.now();
+        }
+      } catch (e) {
+        failed += batch.length;
+        if (e.stop) { batches.length = 0; notice = { kind: "warn", text: e.message }; }
+      }
+      done += batch.length;
+      showProgress(`Checked ${done} of ${todo.length} books…`, done / todo.length);
+      store.set("results", results); store.set("newSince", newSince);
+      renderSoon();
+    }
+  }
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  checking = null; showProgress(null);
+  if (failed && !notice) notice = { kind: "warn", text: `${failed} book${failed > 1 ? "s" : ""} couldn't be checked. Tap ↻ to try again.` };
+  render();
+}
+
+/* ── actions ── */
+async function readSettings() {
+  const keys = ($("#libs").value || "").toLowerCase().split(/[\s,]+/).map((k) => k.replace(/^.*\/library\//, "").replace(/\/.*$/, "")).filter(Boolean).slice(0, 3);
+  const catalog = ($("#catalog").value || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || DEFAULTS.catalog;
+  const libs = [];
+  for (const key of keys) {
+    const known = settings.libraries.find((l) => l.key === key);
+    if (known) { libs.push(known); continue; }
+    try {
+      const r = await fetch(`/api/library?key=${enc(key)}`);
+      if (!r.ok) throw new Error();
+      libs.push(await r.json());
+    } catch (e) {
+      throw new Error(`Couldn't find a Libby library called "${key}". Check the word after /library/ in your Libby web address.`);
+    }
+  }
+  return { libraries: libs, catalog };
+}
+async function onUpload(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    const next = await readSettings();
+    const list = booksFromExport(await file.text());
+    const libsChanged = JSON.stringify(next.libraries.map((l) => l.key)) !== JSON.stringify(settings.libraries.map((l) => l.key));
+    settings = next; store.set("settings", settings);
+    if (libsChanged) { results = {}; store.set("results", results); }
+    books = list; store.set("books", books);
+    view = "list"; notice = null; render();
+    checkAll(true);
+  } catch (e) {
+    notice = { kind: "err", text: e.message }; render();
+  }
+}
+
+document.addEventListener("change", (e) => { if (e.target.matches("[data-upload]")) onUpload(e.target); });
+document.addEventListener("click", async (e) => {
+  const chip = e.target.closest(".chip");
+  if (chip) { filter = chip.dataset.f; store.set("filter", filter); render(); return; }
+  if (e.target.closest("[data-close]")) { view = "list"; notice = null; render(); return; }
+  if (e.target.closest("[data-save]")) {
+    try {
+      const next = await readSettings();
+      const libsChanged = JSON.stringify(next.libraries.map((l) => l.key)) !== JSON.stringify(settings.libraries.map((l) => l.key));
+      settings = next; store.set("settings", settings);
+      view = "list"; notice = null;
+      if (libsChanged) { results = {}; store.set("results", results); render(); checkAll(false); } else render();
+    } catch (err) { notice = { kind: "err", text: err.message }; render(); }
+    return;
+  }
+  if (e.target.closest("[data-wipe]")) {
+    store.clear(); books = []; results = {}; newSince = {}; settings = Object.assign({}, DEFAULTS);
+    view = "welcome"; notice = { kind: "warn", text: "Your list was removed from this device." }; render();
+  }
+});
+$("#refresh").addEventListener("click", () => checkAll(false));
+$("#openSettings").addEventListener("click", () => { view = view === "settings" ? "list" : "settings"; notice = null; render(); });
+$("#q").addEventListener("input", render);
+$("#sort").addEventListener("change", () => { store.set("sort", $("#sort").value); render(); });
+$("#main").addEventListener("error", (e) => {
+  const img = e.target;
+  if (img.tagName === "IMG" && img.dataset.fallback) { const d = document.createElement("div"); d.className = "cover"; d.textContent = "📖"; img.replaceWith(d); }
+}, true);
+window.addEventListener("resize", setHdr);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && books.length && Date.now() - lastChecked() * 1000 > STALE_MS) checkAll(false);
+});
+
+const savedSort = store.get("sort", null); if (savedSort) $("#sort").value = savedSort;
+render();
+if (books.length) {
+  if (Object.keys(results).length < books.length) checkAll(true);
+  else if (Date.now() - lastChecked() * 1000 > STALE_MS) checkAll(false);
+}
+}
+</script>
+</body>
+</html>
