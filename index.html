@@ -105,6 +105,12 @@
   .pill.none { background: var(--none-bg); color: var(--none); }
   .pill .lib { opacity: .75; font-weight: 400; }
   .pending { color: var(--muted); font-style: italic; padding-top: 4px; }
+  .qr { display: grid; place-items: center; margin: 10px 0; }
+  .qr svg { width: 220px; height: 220px; border-radius: 10px; }
+  .code { font: 700 30px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; text-align: center; margin: 6px 0 4px; }
+  .codein { display: flex; gap: 8px; flex-wrap: wrap; }
+  .codein input { flex: 1 1 140px; font: 600 18px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .15em; text-transform: uppercase;
+    padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   .empty { text-align: center; color: var(--muted); padding: 50px 20px; }
   footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 16px 30px; max-width: 760px; margin: 0 auto; }
   @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
@@ -158,7 +164,7 @@ let results = store.get("results", {});
 let newSince = store.get("newSince", {});
 let filter = store.get("filter", "all");
 let view = books.length ? "list" : "welcome";
-let checking = null, notice = null;
+let checking = null, notice = null, sendInfo = null;
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -320,6 +326,9 @@ function welcomeHtml() {
     </ol>
     ${settingsFields()}
     <div class="btnrow"><label class="btn file">Choose Goodreads export (.csv)<input type="file" accept=".csv,text/csv" data-upload></label></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0 16px">
+    <p style="margin:0 0 8px"><b>Already set up on another device?</b> There, open ⚙ → <b>Send my list to my phone</b>, then scan the QR code with this phone's camera, or type the code here:</p>
+    <div class="codein"><input id="codeIn" type="text" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Transfer code"><button class="btn secondary" type="button" data-import>Get my list</button></div>
     <p class="note" style="margin-top:14px">Your file is read on this device. Only titles and authors are sent to check availability. Your ratings, reviews and private notes never leave your device.</p>
   </section>`;
 }
@@ -344,6 +353,9 @@ function settingsHtml() {
       <button class="btn secondary" type="button" data-close>Cancel</button>
     </div>
     <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+    <p style="margin-top:0"><b>Use it on your phone too.</b> Copies your list and settings to another device. No need to upload the file again.</p>
+    <div class="btnrow"><button class="btn secondary" type="button" data-send>Send my list to my phone</button></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
     <p style="margin-top:0"><b>Update your list.</b> Export again from Goodreads after adding or removing books, then choose the new file.</p>
     <div class="btnrow">
       <label class="btn secondary file">Choose new export<input type="file" accept=".csv,text/csv" data-upload></label>
@@ -352,13 +364,30 @@ function settingsHtml() {
   </section>`;
 }
 
+function sendHtml() {
+  if (!sendInfo) return `<section class="panel"><p>Preparing a code…</p></section>`;
+  return `<section class="panel">
+    <h2>Scan this with your phone's camera</h2>
+    <p>Your phone opens Listen Next with your ${books.length} books and settings already loaded.</p>
+    <div class="qr">${sendInfo.qr_svg}</div>
+    <p style="text-align:center;margin-bottom:0">Or open <b>${esc(location.host)}</b> on your phone and enter this code:</p>
+    <div class="code">${esc(sendInfo.code)}</div>
+    <p class="note" style="text-align:center">The code works for ${sendInfo.minutes} minutes. Until then, your list of titles and authors is held on the server, then it's deleted.</p>
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn secondary" type="button" data-copylink>Copy link</button>
+      <button class="btn" type="button" data-close>Done</button>
+    </div>
+  </section>`;
+}
+
 function render() {
   const hasBooks = books.length > 0;
-  $("#tools").hidden = !hasBooks || view === "welcome";
+  $("#tools").hidden = !hasBooks || view === "welcome" || view === "send";
   $("#searchbar").hidden = $("#chips").hidden = !hasBooks || view !== "list";
   let html = notice ? `<div class="msg ${notice.kind}">${esc(notice.text)}</div>` : "";
   if (view === "welcome") html += welcomeHtml();
   else if (view === "settings") html += settingsHtml();
+  else if (view === "send") html += sendHtml();
   else {
     const counts = { all: books.length, now: 0, hold: 0, none: 0 };
     books.forEach((b) => { const k = best(results[b.id]); if (k in counts) counts[k]++; });
@@ -424,7 +453,7 @@ async function checkAll(onlyMissing) {
   if (checking) return;
   const todo = books.filter((b) => !onlyMissing || !results[b.id]);
   if (!todo.length) return;
-  checking = true; notice = null;
+  checking = true; if (notice && notice.kind === "err") notice = null;
   if (!(await wake())) {
     checking = null; showProgress(null);
     notice = { kind: "err", text: "Couldn't reach the server. Check your connection and tap ↻ to try again." }; render(); return;
@@ -459,6 +488,43 @@ async function checkAll(onlyMissing) {
   checking = null; showProgress(null);
   if (failed && !notice) notice = { kind: "warn", text: `${failed} book${failed > 1 ? "s" : ""} couldn't be checked. Tap ↻ to try again.` };
   render();
+}
+
+/* ── moving a list between devices ── */
+async function sendToPhone() {
+  view = "send"; sendInfo = null; notice = null; render();
+  if (!(await wake())) { showProgress(null); view = "settings"; notice = { kind: "err", text: "Couldn't reach the server. Try again." }; render(); return; }
+  showProgress(null);
+  try {
+    const r = await fetch("/api/transfer", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ books, settings }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Couldn't make a code.");
+    sendInfo = j; render();
+  } catch (e) { view = "settings"; notice = { kind: "err", text: e.message }; render(); }
+}
+async function importCode(code) {
+  code = (code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 6) { notice = { kind: "err", text: "The code has 6 letters and numbers." }; render(); return; }
+  notice = null;
+  if (!(await wake())) { showProgress(null); notice = { kind: "err", text: "Couldn't reach the server. Try again." }; render(); return; }
+  showProgress("Getting your list…", 0.5);
+  try {
+    const r = await fetch(`/api/transfer/${enc(code)}`, { cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Couldn't get your list.");
+    const had = books.length;
+    books = j.books;
+    settings = { libraries: j.settings.libraries.length ? j.settings.libraries : DEFAULTS.libraries,
+                 catalog: j.settings.catalog || DEFAULTS.catalog };
+    results = {}; newSince = {};
+    store.set("books", books); store.set("settings", settings); store.set("results", results); store.set("newSince", newSince);
+    showProgress(null);
+    view = "list";
+    notice = { kind: "warn", text: `Copied ${books.length} books from your other device${had ? " (replacing the list that was here)" : ""}.` };
+    render();
+    checkAll(true);
+  } catch (e) { showProgress(null); notice = { kind: "err", text: e.message }; render(); }
 }
 
 /* ── actions ── */
@@ -500,7 +566,7 @@ document.addEventListener("change", (e) => { if (e.target.matches("[data-upload]
 document.addEventListener("click", async (e) => {
   const chip = e.target.closest(".chip");
   if (chip) { filter = chip.dataset.f; store.set("filter", filter); render(); return; }
-  if (e.target.closest("[data-close]")) { view = "list"; notice = null; render(); return; }
+  if (e.target.closest("[data-close]")) { view = books.length ? "list" : "welcome"; sendInfo = null; notice = null; render(); return; }
   if (e.target.closest("[data-save]")) {
     try {
       const next = await readSettings();
@@ -509,6 +575,13 @@ document.addEventListener("click", async (e) => {
       view = "list"; notice = null;
       if (libsChanged) { results = {}; store.set("results", results); render(); checkAll(false); } else render();
     } catch (err) { notice = { kind: "err", text: err.message }; render(); }
+    return;
+  }
+  if (e.target.closest("[data-send]")) { sendToPhone(); return; }
+  if (e.target.closest("[data-import]")) { importCode(($("#codeIn") || {}).value); return; }
+  if (e.target.closest("[data-copylink]")) {
+    try { await navigator.clipboard.writeText(sendInfo.url); e.target.textContent = "Link copied"; }
+    catch (err) { e.target.textContent = sendInfo.url; }
     return;
   }
   if (e.target.closest("[data-wipe]")) {
@@ -530,8 +603,10 @@ document.addEventListener("visibilitychange", () => {
 });
 
 const savedSort = store.get("sort", null); if (savedSort) $("#sort").value = savedSort;
-render();
-if (books.length) {
+const hashCode = (location.hash.match(/^#import=([A-Za-z0-9]{6})$/) || [])[1];
+if (hashCode) { history.replaceState(null, "", location.pathname); render(); importCode(hashCode); }
+else render();
+if (!hashCode && books.length) {
   if (Object.keys(results).length < books.length) checkAll(true);
   else if (Date.now() - lastChecked() * 1000 > STALE_MS) checkAll(false);
 }

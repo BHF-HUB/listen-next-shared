@@ -30,7 +30,7 @@ Send friends the link along with these instructions:
 
 > 1. On a computer, go to Goodreads → My Books → **Import and export** → **Export Library**, then download the file.
 > 2. Open the link, choose the file, and you're done.
-> 3. On your phone, add the page to your home screen: in Safari, Share → Add to Home Screen; in Chrome, ⋮ → Add to Home screen. If you set it up on a computer, email or AirDrop the export file to your phone and upload it there too, because each device keeps its own list.
+> 3. To use it on your phone too: on the computer, tap ⚙ → **Send my list to my phone**, then scan the QR code with your phone's camera. Your list and settings appear on the phone. On the phone, add the page to your home screen: in Safari, Share → Add to Home Screen; in Chrome, ⋮ → Add to Home screen.
 
 ---
 
@@ -39,6 +39,7 @@ Send friends the link along with these instructions:
 - **The first visit after a quiet spell takes about a minute.** Render's free hosting puts the site to sleep after 15 minutes without visitors. The page shows "Waking up the server…" and then carries on.
 - **Availability is checked when the page is opened**, and rechecked when it's been more than 3 hours, or when you tap **↻**. There are no automatic background checks or notifications. That's the trade-off for not needing accounts.
 - **Settings (⚙)** let each person set their own Libby library (`minuteman` by default, up to three), set their library catalog for print books (`westwood.minlib.net` by default), upload a newer export, or remove their list from the device.
+- **Sending a list to another device** (⚙ → Send my list to my phone) holds that list of titles and authors on the server under a random 6-character code for 30 minutes, then deletes it. If the server goes to sleep or restarts before the phone picks it up, just make a new code.
 - **Every lookup is cached on the server for a while**, about 30 minutes for Libby and 3 days for Hoopla and Audible. Friends with overlapping lists share lookups, which keeps traffic to Libby, Hoopla and Audible low. Each visitor is also limited to 1,500 book checks an hour.
 - **These are unofficial data sources.** Libby, Hoopla and Audible don't offer official access for apps like this. Any of them could change or block it, and the more people use the site, the more likely that is. If Hoopla stops working, books show a "Search Hoopla ↗" link instead.
 - **Updating the site:** edit a file on GitHub and commit. Render redeploys automatically within a few minutes.

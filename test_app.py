@@ -114,6 +114,25 @@ class Api(unittest.TestCase):
             self.assertEqual(self.c.post("/api/check", json=body).status_code, 200)
             self.assertEqual(self.c.post("/api/check", json=body).status_code, 429)
 
+    def test_transfer(self):
+        body = {"books": [{"id": "1", "title": "Project Hail Mary", "author": "Andy Weir", "notes": "secret"}],
+                "settings": {"libraries": [{"key": "minuteman", "name": "Minuteman"}, {"key": "../bad"}],
+                             "catalog": "westwood.minlib.net"}}
+        r = self.c.post("/api/transfer", json=body, base_url="https://example.onrender.com",
+                        headers={"X-Forwarded-Proto": "https"})
+        self.assertEqual(r.status_code, 200)
+        j = r.get_json()
+        self.assertRegex(j["code"], r"^[A-Z2-9]{6}$")
+        self.assertTrue(j["url"].startswith("https://example.onrender.com/#import="))
+        self.assertIn("<svg", j["qr_svg"])
+        got = self.c.get(f"/api/transfer/{j['code'].lower()}").get_json()
+        self.assertEqual(got["books"][0]["title"], "Project Hail Mary")
+        self.assertNotIn("notes", got["books"][0])                      # only known fields kept
+        self.assertEqual([l["key"] for l in got["settings"]["libraries"]], ["minuteman"])
+        self.assertEqual(self.c.get("/api/transfer/ZZZZZZ").status_code, 404)
+        with mock.patch.object(appmod.time, "time", return_value=appmod.time.time() + 31 * 60):
+            self.assertEqual(self.c.get(f"/api/transfer/{j['code']}").status_code, 404)  # expired
+
     def test_static_only_whitelisted(self):
         self.assertEqual(self.c.get("/").status_code, 200)
         self.assertEqual(self.c.get("/manifest.webmanifest").status_code, 200)
